@@ -11,7 +11,7 @@ Type=oneshot
 # means the second invocation exits immediately rather than queueing, which is
 # the right call for a 5-minute cadence: the work is idempotent and the next
 # fire will pick it up.
-ExecStart=/usr/bin/flock --nonblock %t/agent-tracker.lock \
+ExecStart=/usr/bin/flock --nonblock %h/.local/share/local-agent-tracker/collect.lock \
     %h/Projects/local-agent-tracker/.venv/bin/tracker collect --quiet
 
 # The collector reads transcripts that may contain anything the user works on.
@@ -20,7 +20,8 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-# ...except its own data directory, which must stay writable.
+# ...except its own data directory, which must stay writable. The lock file
+# lives here too, so no other path needs to be whitelisted.
 ReadWritePaths=%h/.local/share/local-agent-tracker
 ProtectKernelTunables=true
 ProtectKernelModules=true
