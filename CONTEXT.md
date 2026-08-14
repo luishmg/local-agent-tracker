@@ -28,12 +28,20 @@ _Avoid_: scrape, poll, sync
 The per-source-file byte offset (with inode/mtime) up to which ingestion is complete; makes Collector Runs incremental.
 _Avoid_: offset, cursor, checkpoint
 
+**Rollup**:
+The per-Session aggregate derived from that Session's Messages — cost, token counts, Message count, tool counts. Always recomputed in full from the Message grain, never incremented in place, for the Sessions a Collector Run actually ingested ([ADR-0007](docs/adr/0007-rollup-recompute-scope-keys-on-ingest-provenance.md)). Derived state: rebuildable from `messages` at any time, never a source of truth.
+_Avoid_: aggregate, summary, session total
+
 **Harness**:
 The user-controlled configuration surrounding an Agent — the pi-config, ai-skills, and claude-config repos — whose changes alter agent behavior and cost.
 _Avoid_: setup, config, environment
 
+**Harness Window**:
+The span of time during which one commit was the active HEAD of one Harness repo. Derived retroactively from git history; a Message falls inside at most one Window per repo, and inside none when it predates that repo's first commit.
+_Avoid_: range, era, period
+
 **Harness Fingerprint**:
-The automatically derived identity of the Harness at a point in time: which commit was HEAD in each config repo. Retroactive, computed from git history.
+The automatically derived identity of the Harness at a point in time — the set of Harness Windows covering that instant, one per config repo. It *annotates* spend rather than partitioning it: comparing intentional change belongs to an Experiment.
 _Avoid_: config version, snapshot
 
 **Experiment**:

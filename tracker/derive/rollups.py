@@ -88,14 +88,15 @@ ON CONFLICT (agent, session_id) DO UPDATE SET
 
 
 def rebuild_sessions(
-    conn: sqlite3.Connection, *, now: str, since_epoch_ms: int | None = None
+    conn: sqlite3.Connection, *, now: str, since_ingested_at: str | None = None
 ) -> int:
     """Recompute session rollups. Returns the number of sessions written.
 
-    `since_epoch_ms` narrows the recompute to sessions with recent activity, which
-    is the steady-state path; omit it for a full rebuild after a backfill.
+    `since_ingested_at` narrows the recompute to sessions holding a Message this
+    run ingested, which is the steady-state path; omit it for a full rebuild
+    after a backfill.
     """
-    if since_epoch_ms is None:
+    if since_ingested_at is None:
         where = ""
         params: dict[str, object] = {"now": now}
     else:
@@ -104,10 +105,10 @@ def rebuild_sessions(
             SELECT 1 FROM messages recent
              WHERE recent.agent = m.agent
                AND recent.session_id = m.session_id
-               AND recent.ts_epoch_ms >= :since
+               AND recent.ingested_at >= :since
         )
         """
-        params = {"now": now, "since": since_epoch_ms}
+        params = {"now": now, "since": since_ingested_at}
 
     cur = conn.execute(_ROLLUP_SQL.format(where=where), params)
     return max(cur.rowcount, 0)

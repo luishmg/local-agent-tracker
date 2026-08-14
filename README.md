@@ -51,12 +51,27 @@ Then install the timer:
 mkdir -p ~/.config/systemd/user
 cp systemd/agent-tracker.{service,timer} ~/.config/systemd/user/
 systemctl --user daemon-reload
+
+# Prove the sandbox first: one run by hand, through the unit.
+systemctl --user start agent-tracker.service
+systemctl --user show agent-tracker.service -p Result -p ExecMainStatus
+journalctl --user -u agent-tracker.service --since today --no-pager
+
+# Then arm the timer.
 systemctl --user enable --now agent-tracker.timer
 systemctl --user list-timers agent-tracker.timer
 ```
 
-Run the backfill manually **before** enabling the timer — the default 240-second
-budget is sized for incremental runs, not a cold start.
+Starting the unit once by hand, before the timer is armed, is how a sandbox
+failure under `ProtectHome=read-only` and `MemoryMax=512M` shows up as a
+readable `Result`/`ExecMainStatus` and a journal line, not silently in an
+unattended timer fire. Keep checking the journal after that: `ReadWritePaths=`
+only whitelists the default data dir, and `TRACKER_DATA_DIR` below is
+overridable, so a reader who relocates the store hits the same
+`Read-only file system` / `Permission denied` failure the sandboxed first run
+was meant to catch. Measured 2026-08-13: a 15,080-message catch-up took 8.3 s
+through the unit, well inside the 240-second budget. That budget also covers
+the ~12 s / 513 MB cold backfill measured above.
 
 ---
 

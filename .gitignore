@@ -35,3 +35,9 @@ htmlcov/
 npm-debug.log*
 
 *.tar
+
+# Harness run artifacts — working files for one coding-harness task, not durable
+# docs. The contract (context.md) is archived into _planning/ when its task ends;
+# durable rationale lives in docs/adr/ and CONTEXT.md instead.
+/test-plan.md
+/test-result.md
