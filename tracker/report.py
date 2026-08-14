@@ -207,11 +207,12 @@ DOCTOR_CHECKS: tuple[tuple[str, str, str], ...] = (
     (
         "session rollups agree with the message grain",
         """
-        SELECT s.agent, s.session_id
-          FROM sessions s
-          JOIN messages m ON m.agent = s.agent AND m.session_id = s.session_id
-         GROUP BY s.agent, s.session_id
-        HAVING ABS(COALESCE(s.cost_usd, 0) - COALESCE(SUM(m.cost_usd), 0)) > 1e-9
+        SELECT m.agent, m.session_id
+          FROM messages m
+          LEFT JOIN sessions s ON s.agent = m.agent AND s.session_id = m.session_id
+         GROUP BY m.agent, m.session_id
+        HAVING s.session_id IS NULL
+            OR ABS(COALESCE(s.cost_usd, 0) - COALESCE(SUM(m.cost_usd), 0)) > 1e-9
         """,
         "rollups are recomputed, not incremented -- drift means that broke",
     ),

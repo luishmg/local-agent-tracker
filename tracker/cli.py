@@ -45,7 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     collect_p.add_argument("--quiet", action="store_true", help="suppress the run summary")
     collect_p.add_argument(
         "--full-rebuild", action="store_true",
-        help="recompute every session rollup and latency, not just recent ones",
+        help="recompute every session rollup and latency, not just the ones this run ingested",
     )
     collect_p.set_defaults(func=_cmd_collect)
 
@@ -173,7 +173,7 @@ def _parse_since(value: str | None) -> int | None:
 
 
 def _cmd_collect(args: argparse.Namespace) -> int:
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timezone
 
     from tracker.config import get_settings
     from tracker.db.store import open_db, transaction
@@ -188,6 +188,7 @@ def _cmd_collect(args: argparse.Namespace) -> int:
     def _progress(source, n: int) -> None:
         print(f"  [{n}] {source.path}", flush=True)
 
+    run_started_at = datetime.now(tz=timezone.utc).isoformat()
     with open_db(settings.database_path, cache_kib=settings.sqlite_cache_kib) as conn:
         stats = collect(
             conn,
@@ -200,16 +201,13 @@ def _cmd_collect(args: argparse.Namespace) -> int:
 
         # Derivations run after ingest: latency needs neighbouring rows, and a
         # rollup must see every message the run added.
-        since_ms = None
-        if not args.full_rebuild:
-            cutoff = datetime.now(tz=timezone.utc) - timedelta(days=2)
-            since_ms = int(cutoff.timestamp() * 1000)
+        since_ingested_at = None if args.full_rebuild else run_started_at
         with transaction(conn):
             backfill_latency(conn, only_null=not args.full_rebuild)
             sessions_written = rebuild_sessions(
                 conn,
                 now=datetime.now(tz=timezone.utc).isoformat(),
-                since_epoch_ms=since_ms,
+                since_ingested_at=since_ingested_at,
             )
 
     if not args.quiet:

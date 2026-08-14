@@ -107,9 +107,11 @@ CREATE INDEX IF NOT EXISTS idx_messages_unshipped ON messages(shipped_at)
        WHERE shipped_at IS NULL;
 CREATE INDEX IF NOT EXISTS idx_messages_unpriced  ON messages(model)
        WHERE cost_usd IS NULL;
+CREATE INDEX IF NOT EXISTS idx_messages_ingested  ON messages(ingested_at);
 
--- Rollup, fully recomputed from `messages` for touched sessions each run. Never
--- incremented in place: a recompute is idempotent, a counter is not.
+-- Rollup, fully recomputed from `messages` for sessions holding a Message the
+-- run ingested. Never incremented in place: a recompute is idempotent, a
+-- counter is not.
 CREATE TABLE IF NOT EXISTS sessions (
   agent                  TEXT NOT NULL,
   session_id             TEXT NOT NULL,
